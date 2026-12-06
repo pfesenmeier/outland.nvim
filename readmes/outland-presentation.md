@@ -1,6 +1,6 @@
 # outland.presentation
 
-### Present a folder of Markdown files
+### Present a Markdown file as slides
 
 See more details in [Features](#features) and [Documentation](../doc/outland-presentation.txt).
 
@@ -13,17 +13,16 @@ dependencies and common design principles.
 
 ## Features
 
-- Shows a folder of Markdown files as slides, one file per slide, in a
-  floating window over the editor.
-- Slides are in file name order, so name them `01-intro.md`,
-  `02-problem.md`, ... Other files in the folder are left out.
+- Shows one Markdown file as slides in a floating window over the editor.
+- Every level 1 or level 2 heading (`#` or `##`) starts a new slide. See
+  [Slides](#slides).
+- Slides that start with a `#` heading are centered; every other slide is
+  shown as written, from the top left.
 - Move with `l` / `<Right>` and `h` / `<Left>`, with a count to skip. Close
   with `q` / `<Esc>`.
 - Toggle the window: it comes back on the slide you left.
-- Each slide is read from disk when it is shown, so edits made while
-  presenting appear the next time you land on it.
-- Front matter per slide, left out of what is shown. `center: true`
-  centers the slide in the window. See [Front matter](#front-matter).
+- The file is read from disk each time a slide is shown, so edits saved while
+  presenting appear the next time you move.
 - Slides use the `markdown` filetype, so its highlighting and any Markdown
   renderer you have apply.
 
@@ -31,28 +30,32 @@ dependencies and common design principles.
 
 | Command | Action |
 | --- | --- |
-| `:OutlandPresentation [dir]` | Toggle the presentation of `dir`, of `dir` from the config, or of the current directory |
+| `:OutlandPresentation [file]` | Toggle the presentation of `file`, of `file` from the config, or of the current buffer's file |
 
-## Front matter
-
-A slide can start with front matter between `---` lines:
+## Slides
 
 ```markdown
----
-center: true
----
-
 # Outland
 
 Experimental plugins
+
+## Why
+
+- One file per module
+
+### Details
+
+Still the "Why" slide.
 ```
 
-- `center: true` centers each line across the window and, when it fits, the
-  whole slide up and down. A fenced code block moves as one, so it stays
-  aligned. `center: false` shows the slide as written. Without the key,
-  `center` from the config applies.
-- Only one-line `key: value` pairs are read, not full YAML. Other keys are
-  ignored, so front matter written for other tools does no harm.
+This is two slides: "Outland", centered, and "Why", shown as written.
+
+- Deeper headings (`###` and on) stay inside their slide, and headings in
+  fenced code blocks are ignored.
+- Text before the first heading is a slide of its own, unless it is blank.
+  Blank lines at the start and end of a slide are left out.
+- Centering centers each line across the window and, when it fits, the whole
+  slide up and down. A fenced code block moves as one, so it stays aligned.
 - Centering is virtual text: the buffer holds the slide as written. Widths are
   measured before Markdown is concealed, so a line with concealed markup sits
   a little left of center.
@@ -75,11 +78,8 @@ vim.keymap.set('n', '<Leader>tp', function() OutlandPresentation.toggle() end,
 
 ```lua
 {
-  -- Folder of slides; nil for the current directory
-  dir = nil,
-
-  -- Center slides whose front matter has no `center`
-  center = false,
+  -- Markdown file to present; nil for the current buffer's file
+  file = nil,
 
   -- Keys in the presentation window
   mappings = {

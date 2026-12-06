@@ -6,25 +6,30 @@ local new_set = MiniTest.new_set
 
 local temp_roots = {}
 
---- A folder holding `files`, file name -> lines.
---- @param files table<string, string[]>
---- @return string dir
-local new_deck = function(files)
+--- A Markdown file holding `lines`, in a fresh folder.
+--- @param lines string[]
+--- @param name string|nil File name. Default: 'talk.md'.
+--- @return string path
+local new_deck = function(lines, name)
   local dir = helpers.new_temp_dir()
   table.insert(temp_roots, dir)
-  for name, lines in pairs(files) do
-    vim.fn.writefile(lines, vim.fs.joinpath(dir, name))
-  end
-  return dir
+  local path = vim.fs.joinpath(dir, name or 'talk.md')
+  vim.fn.writefile(lines, path)
+  return path
 end
 
---- Three slides, out of order on purpose, plus a file that is no slide.
+--- Three slides: an h1 title, an h2 section and another h2.
 local default_deck = function()
   return new_deck({
-    ['02-middle.md'] = { '# Middle' },
-    ['01-intro.md'] = { '# Intro', '', 'Hello' },
-    ['03-end.md'] = { '# End' },
-    ['notes.txt'] = { 'not a slide' },
+    '# Intro',
+    '',
+    'Hello',
+    '',
+    '## Middle',
+    '',
+    '### Still middle',
+    '',
+    '## End',
   })
 end
 
@@ -32,8 +37,8 @@ local setup = function(config)
   child.lua([[require('outland.presentation').setup(...)]], { config or {} })
 end
 
-local open = function(dir)
-  return child.lua_get([[OutlandPresentation.open(...)]], { dir })
+local open = function(file)
+  return child.lua_get([[OutlandPresentation.open(...)]], { file })
 end
 local index = function()
   return child.lua_get([[OutlandPresentation.get_state().index]])
@@ -79,54 +84,44 @@ end
 
 T['open()'] = new_set()
 
-T['open()']['shows the first slide by file name'] = function()
-  local dir = default_deck()
-  eq(open(dir), true)
+T['open()']['shows the first slide'] = function()
+  local file = default_deck()
+  eq(open(file), true)
   eq(is_open(), true)
   eq(child.get_lines(), { '# Intro', '', 'Hello' })
-  eq(title(), ' 01-intro.md  1/3 ')
+  eq(title(), ' talk.md  1/3 ')
   eq(child.bo.filetype, 'markdown')
   eq(child.bo.modifiable, false)
   eq(child.api.nvim_win_get_config(0).relative, 'editor')
 end
 
-T['open()']['lists only Markdown files'] = function()
-  local dir = default_deck()
-  open(dir)
-  local files = child.lua_get('OutlandPresentation.get_state().files')
-  eq(
-    vim.tbl_map(vim.fs.basename, files),
-    { '01-intro.md', '02-middle.md', '03-end.md' }
-  )
-end
-
-T['open()']['warns and opens nothing for a folder with no slides'] = function()
-  local dir = new_deck({ ['readme.txt'] = { 'x' } })
+T['open()']['warns and opens nothing without slides'] = function()
   child.lua([[
     _G.notes = {}
     vim.notify = function(msg) table.insert(_G.notes, msg) end
   ]])
-  eq(open(dir), false)
+  eq(open(new_deck({ '', '  ' })), false)
   eq(is_open(), false)
-  eq(#child.lua_get('_G.notes'), 1)
-  helpers.expect.match(child.lua_get('_G.notes[1]'), 'no Markdown files')
+  eq(open('/no/such/file.md'), false)
+  eq(#child.lua_get('_G.notes'), 2)
+  helpers.expect.match(child.lua_get('_G.notes[1]'), 'no slides')
 end
 
-T['open()']['uses `dir` from the config, then the current directory'] = function()
-  local dir = default_deck()
-  setup({ dir = dir })
+T['open()']['uses `file` from the config, then the current buffer'] = function()
+  local file = default_deck()
+  setup({ file = file })
   open()
-  eq(index(), 1)
-  eq(child.lua_get('OutlandPresentation.get_state().dir'), dir)
+  eq(child.lua_get('OutlandPresentation.get_state().file'), file)
 
   child.lua('OutlandPresentation.close()')
   setup()
-  child.fn.chdir(dir)
+  local other = default_deck()
+  child.cmd('edit ' .. vim.fn.fnameescape(other))
   open()
-  eq(child.lua_get('OutlandPresentation.get_state().dir'), dir)
+  eq(child.lua_get('OutlandPresentation.get_state().file'), other)
 end
 
-T['open()']['starts another folder at its first slide'] = function()
+T['open()']['starts another file at its first slide'] = function()
   local one, two = default_deck(), default_deck()
   open(one)
   child.type_keys('l')
@@ -136,13 +131,59 @@ T['open()']['starts another folder at its first slide'] = function()
   eq(index(), 1)
 end
 
+T['slides'] = new_set()
+
+local split = function(lines)
+  return child.lua_get('OutlandPresentation.H.split(...)', { lines })
+end
+
+T['slides']['split at level 1 and 2 headings'] = function()
+  eq(split({ '# A', 'a', '## B', '### b', 'b', '# C' }), {
+    { title = 'A', lines = { '# A', 'a' }, center = true },
+    { title = 'B', lines = { '## B', '### b', 'b' }, center = false },
+    { title = 'C', lines = { '# C' }, center = true },
+  })
+end
+
+T['slides']['trim blank lines and skip blank ones'] = function()
+  eq(split({ '', '', '# A', '', 'a', '', '', '## B', '' }), {
+    { title = 'A', lines = { '# A', '', 'a' }, center = true },
+    { title = 'B', lines = { '## B' }, center = false },
+  })
+end
+
+T['slides']['keep text before the first heading'] = function()
+  eq(split({ 'intro', '', '## B' }), {
+    { title = '', lines = { 'intro' }, center = false },
+    { title = 'B', lines = { '## B' }, center = false },
+  })
+end
+
+T['slides']['ignore headings in code blocks'] = function()
+  local lines = { '## A', '```sh', '# comment', '~~~', '## not', '```', 'after' }
+  eq(split(lines), { { title = 'A', lines = lines, center = false } })
+end
+
+T['slides']['need a space after the hashes'] = function()
+  eq(#split({ '# A', '#hashtag', '##also not', '## B ##' }), 2)
+  eq(split({ '## B ##' })[1].title, 'B')
+end
+
+T['slides']['are in get_state()'] = function()
+  open(default_deck())
+  local state = child.lua_get('OutlandPresentation.get_state()')
+  eq(#state.slides, 3)
+  eq(state.slides[2].title, 'Middle')
+  eq(state.index, 1)
+end
+
 T['navigation'] = new_set()
 
 T['navigation']['moves with l and h'] = function()
   open(default_deck())
   child.type_keys('l')
-  eq(child.get_lines(), { '# Middle' })
-  eq(title(), ' 02-middle.md  2/3 ')
+  eq(child.get_lines(), { '## Middle', '', '### Still middle' })
+  eq(title(), ' talk.md  2/3 ')
   child.type_keys('h')
   eq(child.get_lines(), { '# Intro', '', 'Hello' })
 end
@@ -161,7 +202,7 @@ T['navigation']['stops at the first and last slide'] = function()
   eq(index(), 1)
   child.type_keys('l', 'l', 'l', 'l')
   eq(index(), 3)
-  eq(child.get_lines(), { '# End' })
+  eq(child.get_lines(), { '## End' })
 end
 
 T['navigation']['takes a count'] = function()
@@ -187,12 +228,23 @@ T['navigation']['does nothing while closed'] = function()
   eq(index(), 1)
 end
 
-T['navigation']['reads a slide again when it is shown'] = function()
-  local dir = default_deck()
-  open(dir)
-  vim.fn.writefile({ '# Middle, edited' }, vim.fs.joinpath(dir, '02-middle.md'))
+T['navigation']['reads the file again when moving'] = function()
+  local file = default_deck()
+  open(file)
+  vim.fn.writefile({ '# Intro', '## Middle, edited', '## End', '## More' }, file)
   child.type_keys('l')
-  eq(child.get_lines(), { '# Middle, edited' })
+  eq(child.get_lines(), { '## Middle, edited' })
+  eq(title(), ' talk.md  2/4 ')
+end
+
+T['navigation']['stays within slides when the file shrinks'] = function()
+  local file = default_deck()
+  open(file)
+  child.type_keys('2l')
+  vim.fn.writefile({ '# Only' }, file)
+  child.type_keys('l')
+  eq(index(), 1)
+  eq(child.get_lines(), { '# Only' })
 end
 
 T['navigation']['uses the mappings in the config'] = function()
@@ -211,39 +263,39 @@ end
 T['closing'] = new_set()
 
 T['closing']['q and <Esc> close the window'] = function()
-  local dir = default_deck()
-  open(dir)
+  local file = default_deck()
+  open(file)
   child.type_keys('q')
   eq(is_open(), false)
-  open(dir)
+  open(file)
   child.type_keys('<Esc>')
   eq(is_open(), false)
 end
 
 T['closing']['toggle() reopens on the same slide'] = function()
-  local dir = default_deck()
-  child.lua('OutlandPresentation.toggle(...)', { dir })
+  local file = default_deck()
+  child.lua('OutlandPresentation.toggle(...)', { file })
   child.type_keys('l')
   child.lua('OutlandPresentation.toggle()')
   eq(is_open(), false)
-  child.lua('OutlandPresentation.toggle(...)', { dir })
+  child.lua('OutlandPresentation.toggle(...)', { file })
   eq(is_open(), true)
   eq(index(), 2)
-  eq(child.get_lines(), { '# Middle' })
+  eq(child.get_lines(), { '## Middle', '', '### Still middle' })
 end
 
 T['closing']['opens again after the window is closed with :close'] = function()
-  local dir = default_deck()
-  open(dir)
+  local file = default_deck()
+  open(file)
   child.cmd('close')
   eq(is_open(), false)
-  eq(open(dir), true)
+  eq(open(file), true)
   eq(child.get_lines(), { '# Intro', '', 'Hello' })
 end
 
 T['closing']['the command toggles'] = function()
-  local dir = default_deck()
-  child.cmd('OutlandPresentation ' .. vim.fn.fnameescape(dir))
+  local file = default_deck()
+  child.cmd('OutlandPresentation ' .. vim.fn.fnameescape(file))
   eq(is_open(), true)
   child.cmd('OutlandPresentation')
   eq(is_open(), false)
@@ -272,7 +324,7 @@ T['window']['has a border even without winborder'] = function()
   eq(type(child.api.nvim_win_get_config(0).border), 'table')
 end
 
-T['front matter'] = new_set()
+T['centering'] = new_set()
 
 --- Inline padding per buffer line (0 for none) and the filler lines above
 --- the first line.
@@ -293,44 +345,13 @@ local layout = function()
   ]])
 end
 
-local center_deck = function(slide)
+local center_deck = function(lines)
   setup({ window = { width = 40, height = 20 } })
-  return new_deck({ ['01.md'] = slide })
+  return new_deck(lines)
 end
 
-T['front matter']['is not shown and is in get_state()'] = function()
-  open(new_deck({
-    ['01.md'] = { '---', 'center: true', 'title: "Huey"', '---', '# Hi' },
-  }))
-  eq(child.get_lines(), { '# Hi' })
-  eq(
-    child.lua_get('OutlandPresentation.get_state().meta'),
-    { center = true, title = 'Huey' }
-  )
-end
-
-T['front matter']['reads true and false words'] = function()
-  local parse = function(lines)
-    return child.lua_get('OutlandPresentation.H.parse_front_matter(...)', { lines })
-  end
-  eq(
-    parse({ '---', 'a: yes', 'b: Off', "c: 'x'", 'd: 1', '...' }),
-    { a = true, b = false, c = 'x', d = '1' }
-  )
-end
-
-T['front matter']['needs a closing line and the first line'] = function()
-  open(new_deck({ ['01.md'] = { '---', 'center: true', '# Hi' } }))
-  eq(child.get_lines(), { '---', 'center: true', '# Hi' })
-  eq(child.lua_get('OutlandPresentation.get_state().meta'), {})
-
-  child.lua('OutlandPresentation.close()')
-  open(new_deck({ ['01.md'] = { '# Hi', '---', 'center: true', '---' } }))
-  eq(child.get_lines(), { '# Hi', '---', 'center: true', '---' })
-end
-
-T['front matter']['center: true centers each line and the slide'] = function()
-  open(center_deck({ '---', 'center: true', '---', '# Hi', '', 'Hello there' }))
+T['centering']['an h1 slide is centered, line by line and as a whole'] = function()
+  open(center_deck({ '# Hi', '', 'Hello there' }))
   local width = child.api.nvim_win_get_width(0)
   local height = child.api.nvim_win_get_height(0)
   eq(layout(), {
@@ -340,53 +361,32 @@ T['front matter']['center: true centers each line and the slide'] = function()
   eq(child.fn.winsaveview().topfill, math.floor((height - 3) / 2))
 end
 
-T['front matter']['keeps a code block aligned'] = function()
-  open(center_deck({
-    '---',
-    'center: true',
-    '---',
-    '```lua',
-    'local x = 1',
-    'x = x + 100',
-    '```',
-  }))
-  local pad = math.floor((child.api.nvim_win_get_width(0) - 11) / 2)
-  eq(layout().pads, { pad, pad, pad, pad })
+T['centering']['keeps a code block aligned'] = function()
+  open(center_deck({ '# Code', '```lua', 'local x = 1', 'x = x + 100', '```' }))
+  local width = child.api.nvim_win_get_width(0)
+  local pad = math.floor((width - 11) / 2)
+  eq(layout().pads, { math.floor((width - 6) / 2), pad, pad, pad, pad })
 end
 
-T['front matter']['without center, slides are shown as written'] = function()
-  open(center_deck({ '# Hi' }))
+T['centering']['other slides are shown as written'] = function()
+  open(center_deck({ 'intro', '## Hi', 'text' }))
   eq(layout(), { pads = { 0 }, fill = 0 })
+  child.type_keys('l')
+  eq(layout(), { pads = { 0, 0 }, fill = 0 })
 end
 
-T['front matter']['center in the config is the default'] = function()
-  setup({ center = true, window = { width = 40, height = 20 } })
-  local dir = new_deck({
-    ['01.md'] = { '# Hi' },
-    ['02.md'] = { '---', 'center: false', '---', '# Hi' },
-  })
-  open(dir)
+T['centering']['moving between slides centers each anew'] = function()
+  open(center_deck({ '# Hi', '## There', '# Again' }))
   eq(layout().pads[1] > 0, true)
   child.type_keys('l')
   eq(layout(), { pads = { 0 }, fill = 0 })
-end
-
-T['front matter']['moving between slides centers each anew'] = function()
-  local dir = new_deck({
-    ['01.md'] = { '---', 'center: true', '---', '# Hi' },
-    ['02.md'] = { '# Hi' },
-  })
-  open(dir)
-  eq(layout().pads[1] > 0, true)
   child.type_keys('l')
-  eq(layout(), { pads = { 0 }, fill = 0 })
-  child.type_keys('h')
   eq(layout().pads[1] > 0, true)
 end
 
-T['front matter']['follows a resize'] = function()
+T['centering']['follows a resize'] = function()
   setup({ window = { width = 0.5, height = 0.5 } })
-  open(new_deck({ ['01.md'] = { '---', 'center: true', '---', '# Hi' } }))
+  open(new_deck({ '# Hi' }))
   local before = layout().pads[1]
   child.o.columns = child.o.columns + 40
   child.api.nvim_exec_autocmds('VimResized', {})

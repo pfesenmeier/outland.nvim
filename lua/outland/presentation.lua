@@ -1,4 +1,4 @@
---- *outland.presentation* Present a folder of Markdown files
+--- *outland.presentation* Present a Markdown file as slides
 ---
 --- MIT License Copyright (c) 2026 Paul Fesenmeier
 ---
@@ -6,22 +6,21 @@
 ---
 --- Features:
 ---
---- - Shows a folder of Markdown files as slides, one file per slide, in a
----   floating window over the editor.
+--- - Shows one Markdown file as slides in a floating window over the editor.
 ---
---- - Slides are in file name order, so name them `01-intro.md`,
----   `02-problem.md`, ... Other files in the folder are left out.
+--- - Every level 1 or level 2 heading (`# Title`, `## Section`) starts a new
+---   slide. See |OutlandPresentation-slides|.
+---
+--- - A slide that starts with a level 1 heading is centered in the window;
+---   every other slide is shown as written, from the top left.
 ---
 --- - Move with `l` / `<Right>` and `h` / `<Left>`, with a count to skip.
 ---   Close with `q` / `<Esc>`. See |OutlandPresentation.config|.
 ---
 --- - Toggle the window: it comes back on the slide you left.
 ---
---- - Each slide is read from disk when it is shown, so edits made while
----   presenting appear the next time you land on it.
----
---- - A slide can start with front matter, which is not shown. It sets
----   `center` for that slide. See |OutlandPresentation-front-matter|.
+--- - The file is read from disk each time a slide is shown, so edits saved
+---   while presenting appear the next time you move.
 ---
 --- - Slides use the `markdown` filetype, so its syntax or tree-sitter
 ---   highlighting, and any Markdown renderer you have, apply. Markup is
@@ -44,8 +43,8 @@
 ---
 --- # Commands ~
 ---
---- - `:OutlandPresentation [dir]` - toggle the presentation of `dir`, or of
----   `dir` from the config, or of the current directory.
+--- - `:OutlandPresentation [file]` - toggle the presentation of `file`, or of
+---   `file` from the config, or of the current buffer's file.
 ---
 --- # Mappings ~
 ---
@@ -63,34 +62,35 @@
 --- `FloatTitle`, like any float.
 ---@tag OutlandPresentation
 
---- # Front matter ~
+--- # Slides ~
 ---
---- A slide can start with a front matter block: a line `---`, `key: value`
---- lines, and a closing `---` (or `...`). It is left out of the slide. >markdown
----
----   ---
----   center: true
----   ---
+--- A line that is a level 1 or level 2 ATX heading starts a slide, which runs
+--- to the next such line. Deeper headings (`###` and on) stay inside the
+--- slide. Lines in fenced code blocks are never headings. >markdown
 ---
 ---   # Outland
 ---
 ---   Experimental plugins
+---
+---   ## Why
+---
+---   - One file per module
+---
+---   ### Details
+---
+---   Still the "Why" slide.
 --- <
---- Keys:
+--- This is two slides: "Outland", centered, and "Why", shown as written.
 ---
---- - `center` - `true` centers the slide in the window: each line across,
----   and the whole slide up and down when it fits. A fenced code block moves
----   as one, so its lines stay aligned. `false` shows the slide as written.
----   Without the key, `center` of |OutlandPresentation.config| applies.
+--- Text before the first heading is a slide of its own, unless it is blank.
+--- Blank lines at the start and end of a slide are left out.
 ---
---- Only `key: value` lines on one line each are read, not full YAML. `true`,
---- `yes` and `on` are true; `false`, `no` and `off` are false. Other keys
---- are ignored, so front matter written for other tools does no harm.
----
---- Centering pads lines with virtual text, so the buffer keeps the slide as
---- written. Widths are measured before Markdown is concealed, so a line with
---- concealed markup sits a little left of center.
----@tag OutlandPresentation-front-matter
+--- Centering centers each line across the window, and the whole slide up and
+--- down when it fits. A fenced code block moves as one, so its lines stay
+--- aligned. Centering pads lines with virtual text, so the buffer keeps the
+--- slide as written. Widths are measured before Markdown is concealed, so a
+--- line with concealed markup sits a little left of center.
+---@tag OutlandPresentation-slides
 
 local OutlandPresentation = {}
 local H = {}
@@ -102,11 +102,9 @@ local H = {}
 ---
 --- # Options ~
 ---
---- `dir` - folder of slides when |OutlandPresentation.open()| gets none. `nil`
---- means the current directory at the time of opening.
----
---- `center` - whether slides are centered when their front matter does not
---- say. See |OutlandPresentation-front-matter|.
+--- `file` - Markdown file to present when |OutlandPresentation.open()| gets
+--- none. `nil` means the current buffer's file at the time of opening (the
+--- file presented last, when that is the presentation window).
 ---
 --- `mappings` - keys in the presentation window, each a key or a list of
 --- keys. `next` and `prev` take a count. Use an empty list to map nothing.
@@ -116,11 +114,8 @@ local H = {}
 --- `border` is passed to |nvim_open_win()|; `nil` uses 'winborder', or
 --- `'single'` when that is empty, since the title needs a border.
 OutlandPresentation.config = {
-  -- Folder of slides; nil for the current directory
-  dir = nil,
-
-  -- Center slides whose front matter has no `center`
-  center = false,
+  -- Markdown file to present; nil for the current buffer's file
+  file = nil,
 
   -- Keys in the presentation window
   mappings = {
@@ -145,7 +140,7 @@ OutlandPresentation.config = {
 ---@usage >lua
 ---   require('outland.presentation').setup() -- use default config
 ---   -- OR
----   require('outland.presentation').setup({ dir = '~/talks/outland' })
+---   require('outland.presentation').setup({ file = '~/talks/outland.md' })
 --- <
 OutlandPresentation.setup = function(config)
   OutlandPresentation.config =
@@ -157,8 +152,8 @@ OutlandPresentation.setup = function(config)
     function(o) OutlandPresentation.toggle(o.args ~= '' and o.args or nil) end,
     {
       nargs = '?',
-      complete = 'dir',
-      desc = 'Toggle a presentation of a folder of Markdown files',
+      complete = 'file',
+      desc = 'Toggle a presentation of a Markdown file',
     }
   )
 
@@ -174,30 +169,31 @@ OutlandPresentation.setup = function(config)
   })
 end
 
---- Opens the presentation of `dir` and shows its current slide. When `dir`
---- is the folder presented last, that is the slide shown last; otherwise the
+--- Opens the presentation of `file` and shows its current slide. When `file`
+--- is the file presented last, that is the slide shown last; otherwise the
 --- first. Focuses the window when it is already open.
 ---
---- Warns and opens nothing when the folder has no Markdown files.
+--- Warns and opens nothing when the file cannot be read or has no slides.
 ---
----@param dir string|nil Folder of slides. Default: `dir` of
----   |OutlandPresentation.config|, else the current directory.
+---@param file string|nil Markdown file. Default: `file` of
+---   |OutlandPresentation.config|, else the current buffer's file.
 ---@return boolean opened Whether the window is open now.
-OutlandPresentation.open = function(dir)
-  dir = H.resolve_dir(dir)
-  local files = H.list_slides(dir)
-  if #files == 0 then
-    H.notify(
-      ('no Markdown files in %s'):format(vim.fn.fnamemodify(dir, ':~')),
-      'WARN'
-    )
+OutlandPresentation.open = function(file)
+  file = H.resolve_file(file)
+  if not file then
+    H.notify('no file to present', 'WARN')
+    return false
+  end
+  local slides = H.read_slides(file)
+  if not slides or #slides == 0 then
+    H.notify(('no slides in %s'):format(vim.fn.fnamemodify(file, ':~')), 'WARN')
     return false
   end
 
   local state = H.state
-  if dir ~= state.dir then state.index = 1 end
-  state.dir, state.files = dir, files
-  state.index = math.min(math.max(state.index, 1), #files)
+  if file ~= state.file then state.index = 1 end
+  state.file, state.slides = file, slides
+  state.index = math.min(math.max(state.index, 1), #slides)
 
   H.ensure_buf()
   if OutlandPresentation.is_open() then
@@ -206,22 +202,22 @@ OutlandPresentation.open = function(dir)
     state.win = vim.api.nvim_open_win(state.buf, true, H.win_config())
     H.style_win(state.win)
   end
-  H.show()
+  H.render()
   return true
 end
 
---- Closes the window. The folder and the slide are kept for the next
---- |OutlandPresentation.open()| of the same folder.
+--- Closes the window. The file and the slide are kept for the next
+--- |OutlandPresentation.open()| of the same file.
 OutlandPresentation.close = function()
   if OutlandPresentation.is_open() then vim.api.nvim_win_close(H.state.win, true) end
   H.state.win = nil
 end
 
 --- Closes the window when it is open, and opens it otherwise.
----@param dir string|nil Folder of slides, as for |OutlandPresentation.open()|.
-OutlandPresentation.toggle = function(dir)
+---@param file string|nil Markdown file, as for |OutlandPresentation.open()|.
+OutlandPresentation.toggle = function(file)
   if OutlandPresentation.is_open() then return OutlandPresentation.close() end
-  OutlandPresentation.open(dir)
+  OutlandPresentation.open(file)
 end
 
 --- Whether the presentation window is open.
@@ -245,22 +241,22 @@ OutlandPresentation.prev = function(n) H.move(-(n or vim.v.count1)) end
 ---@param index integer
 OutlandPresentation.go = function(index)
   if not OutlandPresentation.is_open() then return end
-  H.state.index = math.min(math.max(index, 1), #H.state.files)
+  H.state.index = index
   H.show()
 end
 
 --- The presentation as it stands, for a statusline or scripts.
----@return table|nil state `{ dir, files, index, meta }`: the folder, the
----   slide paths in order, the current slide's index and the front matter of
----   the slide shown last (`{}` without any). Nil before anything was opened.
+---@return table|nil state `{ file, slides, index }`: the file, its slides
+---   as read last, and the current slide's index. Each slide is
+---   `{ title, lines, center }`: its heading text (`''` without one), its
+---   lines, and whether it is centered. Nil before anything was opened.
 OutlandPresentation.get_state = function()
-  if not H.state.dir then return nil end
+  if not H.state.file then return nil end
   local state = H.state
   return {
-    dir = state.dir,
-    files = vim.deepcopy(state.files),
+    file = state.file,
+    slides = vim.deepcopy(state.slides),
     index = state.index,
-    meta = vim.deepcopy(state.meta),
   }
 end
 
@@ -268,19 +264,10 @@ end
 
 H.default_config = vim.deepcopy(OutlandPresentation.config)
 
--- The folder and slide survive closing the window; the buffer does not
-H.state = { dir = nil, files = {}, index = 1, meta = {}, buf = nil, win = nil }
+-- The file and slide survive closing the window; the buffer does not
+H.state = { file = nil, slides = {}, index = 1, buf = nil, win = nil }
 
 H.ns = vim.api.nvim_create_namespace('OutlandPresentation')
-
-H.booleans = {
-  ['true'] = true,
-  yes = true,
-  on = true,
-  ['false'] = false,
-  no = false,
-  off = false,
-}
 
 -- Helper functionality =======================================================
 
@@ -290,28 +277,79 @@ H.notify = function(msg, level)
   vim.notify('presentation: ' .. msg, vim.log.levels[level])
 end
 
---- Absolute path of the folder to present.
----@param dir string|nil
----@return string
-H.resolve_dir = function(dir)
-  dir = dir or H.get_config().dir or vim.fn.getcwd()
-  local path = vim.fs.normalize(vim.fn.fnamemodify(vim.fs.normalize(dir), ':p'))
-  return (path:gsub('(.)/$', '%1'))
+--- Absolute path of the file to present, or nil when there is none.
+---@param file string|nil
+---@return string|nil
+H.resolve_file = function(file)
+  file = file or H.get_config().file
+  if not file then
+    local buf = vim.api.nvim_get_current_buf()
+    if buf == H.state.buf then return H.state.file end
+    file = vim.api.nvim_buf_get_name(buf)
+    if file == '' or vim.bo[buf].buftype ~= '' then return nil end
+  end
+  return vim.fs.normalize(vim.fn.fnamemodify(vim.fs.normalize(file), ':p'))
 end
 
---- Markdown files directly in `dir`, by name.
----@param dir string
----@return string[] paths
-H.list_slides = function(dir)
-  local out = {}
-  for name, kind in vim.fs.dir(dir) do
-    local is_file = kind == 'file' or kind == 'link'
-    if is_file and name:lower():find('%.md$') then
-      out[#out + 1] = vim.fs.joinpath(dir, name)
+--- Reads `file` and splits it into slides.
+---@param file string
+---@return table[]|nil slides Nil when the file cannot be read.
+H.read_slides = function(file)
+  local ok, lines = pcall(vim.fn.readfile, file)
+  if not ok then return nil end
+  return H.split(lines)
+end
+
+--- The heading level (1 or 2) of a line that starts a slide, else nil.
+---@param line string
+---@return integer|nil
+H.slide_heading = function(line)
+  local hashes = line:match('^ ? ? ?(##?)%s') or line:match('^ ? ? ?(##?)$')
+  return hashes and #hashes or nil
+end
+
+--- Splits a file's lines into slides at level 1 and 2 headings.
+---@param lines string[]
+---@return table[] slides `{ title, lines, center }` each.
+H.split = function(lines)
+  local slides, current = {}, { title = '', lines = {}, center = false }
+  local fence = nil
+
+  local finish = function()
+    local body = current.lines
+    local first, last = 1, #body
+    while first <= last and body[first]:find('^%s*$') do
+      first = first + 1
+    end
+    while last >= first and body[last]:find('^%s*$') do
+      last = last - 1
+    end
+    if first <= last then
+      current.lines = vim.list_slice(body, first, last)
+      slides[#slides + 1] = current
     end
   end
-  table.sort(out)
-  return out
+
+  for _, line in ipairs(lines) do
+    local marker = line:match('^ ? ? ?(```+)') or line:match('^ ? ? ?(~~~+)')
+    local level = not fence and H.slide_heading(line)
+    if level then
+      finish()
+      local title = line:gsub('^%s*#+%s*', ''):gsub('%s+#+%s*$', '')
+      current = { title = vim.trim(title), lines = {}, center = level == 1 }
+    end
+    table.insert(current.lines, line)
+    if marker then
+      if not fence then
+        fence = marker
+      elseif marker:sub(1, 1) == fence:sub(1, 1) and #marker >= #fence then
+        fence = nil
+      end
+    end
+  end
+  finish()
+
+  return slides
 end
 
 --- Moves `delta` slides, kept within the slides.
@@ -391,14 +429,17 @@ H.border = function()
   return 'single'
 end
 
---- Window title: the slide's file name and its position, e.g.
---- ` 02-problem.md  2/5 `.
+--- Window title: the file name and the slide's position, e.g.
+--- ` talk.md  2/5 `.
 ---@return string
 H.title = function()
   local state = H.state
-  local file = state.files[state.index]
-  if not file then return ' Presentation ' end
-  return (' %s  %d/%d '):format(vim.fs.basename(file), state.index, #state.files)
+  if not state.file or #state.slides == 0 then return ' Presentation ' end
+  return (' %s  %d/%d '):format(
+    vim.fs.basename(state.file),
+    state.index,
+    #state.slides
+  )
 end
 
 H.style_win = function(win)
@@ -411,38 +452,11 @@ H.style_win = function(win)
   vim.wo[win][0].signcolumn = 'no'
 end
 
---- Splits front matter off a slide's lines.
----@param lines string[]
----@return table meta Keys to values: booleans for true/false words, else strings.
----@return string[] body The lines after the front matter.
-H.parse_front_matter = function(lines)
-  if not (lines[1] and lines[1]:find('^%-%-%-%s*$')) then return {}, lines end
-
-  local meta = {}
-  for i = 2, #lines do
-    local line = lines[i]
-    if line:find('^%-%-%-%s*$') or line:find('^%.%.%.%s*$') then
-      return meta, vim.list_slice(lines, i + 1)
-    end
-    local key, value = line:match('^%s*([%w_-]+)%s*:%s*(.-)%s*$')
-    if key then
-      value = value:gsub('^(["\'])(.*)%1$', '%2')
-      local bool = H.booleans[value:lower()]
-      if bool ~= nil then value = bool end
-      meta[key] = value
-    end
-  end
-
-  -- No closing line: not front matter
-  return {}, lines
-end
-
 --- Whether the shown slide is centered.
 ---@return boolean
 H.is_centered = function()
-  local center = H.state.meta.center
-  if type(center) ~= 'boolean' then center = H.get_config().center end
-  return center == true
+  local slide = H.state.slides[H.state.index]
+  return slide ~= nil and slide.center
 end
 
 --- Pads the shown slide to the middle of the window with virtual text, or
@@ -513,16 +527,23 @@ H.layout = function()
   )
 end
 
---- Reads the current slide from disk into the buffer and titles the window.
+--- Reads the file again, then shows the current slide, kept within the
+--- slides. Keeps the slides read last when the file cannot be read now.
 H.show = function()
   local state = H.state
-  local file = state.files[state.index]
-  local ok, lines = pcall(vim.fn.readfile, file)
-  if not ok then lines = { ('Could not read %s'):format(file) } end
-  state.meta, lines = H.parse_front_matter(lines)
+  local slides = H.read_slides(state.file)
+  if slides and #slides > 0 then state.slides = slides end
+  state.index = math.min(math.max(state.index, 1), #state.slides)
+  H.render()
+end
+
+--- Puts the current slide into the buffer and titles the window.
+H.render = function()
+  local state = H.state
+  local slide = state.slides[state.index]
 
   vim.bo[state.buf].modifiable = true
-  vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, lines)
+  vim.api.nvim_buf_set_lines(state.buf, 0, -1, false, slide.lines)
   vim.bo[state.buf].modifiable = false
   vim.bo[state.buf].modified = false
 
