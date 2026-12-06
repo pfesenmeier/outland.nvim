@@ -1,0 +1,78 @@
+--- *outland* Experimental Neovim plugins
+--- *Outland*
+---
+--- MIT License Copyright (c) 2026 Paul Fesenmeier
+---
+--- ==============================================================================
+---
+--- Outland is where plugins live while they are tried out. They may change
+--- or go away without notice. A plugin that settles moves to a home of its
+--- own, as the stable ones did to 'pfesenmeier/huey'.
+---
+--- Outland is a collection of independent modules, in the style of
+--- 'mini.nvim'. Each one is set up on its own, and none creates global
+--- mappings.
+---
+--- Table of contents:
+---@toc
+---@tag outland-intro
+
+--- # Modules ~
+---
+--- - |outland.buffer|       - scratch buffers and swap file cleanup.
+--- - |outland.jj|           - jj hunks picker, 'mini.diff' source and `:Jj`.
+--- - |outland.presentation| - a folder of Markdown files as slides in a float.
+--- - |outland.prs|          - open pull requests of every project.
+--- - |outland.visits|       - bulk label removal for 'mini.visits'.
+---
+--- # Dependencies ~
+---
+--- Needs Neovim 0.12 or later. No module needs another outland module.
+---
+--- Other plugins:
+--- - |outland.jj| - 'mini.pick' for its picker and setup, 'mini.extra' for
+---   the picker's git fallback, 'mini.diff' for its source; and `jj`.
+--- - |outland.prs| - |huey.projects| from 'pfesenmeier/huey'; and `gh`
+---   or `az`.
+--- - |outland.visits| - 'mini.visits'.
+--- - |outland.buffer| and |outland.presentation| need no other plugin.
+---@tag outland-modules
+---@toc_entry Modules and dependencies
+
+--- # Installation ~
+---
+--- With |vim.pack|: >lua
+---   vim.pack.add({ 'https://github.com/pfesenmeier/outland.nvim' })
+--- <
+--- With 'mini.deps': >lua
+---   MiniDeps.add('pfesenmeier/outland.nvim')
+--- <
+--- With 'folke/lazy.nvim': >lua
+---   { 'pfesenmeier/outland.nvim' }
+--- <
+--- Then set up the modules you want: >lua
+---   require('outland.buffer').setup()
+---   require('outland.presentation').setup()
+--- <
+---@tag outland-installation
+---@toc_entry Installation
+
+--- # General principles ~
+---
+--- The same as 'pfesenmeier/huey' (|huey-principles|):
+---
+--- Design. Each module is a single file under `lua/outland/`. Everything it
+--- does outside its setup happens through its functions, so it can be
+--- scripted.
+---
+--- Setup. A module with a setup creates a global table named after it
+--- (`OutlandJj`, `OutlandPrs`, ...) holding its functions, as 'mini.nvim'
+--- modules do, so `:lua OutlandPrs.open()` works.
+---
+--- Mappings. No module creates global mappings; each documents suggested
+--- ones. Buffer-local mappings in a module's own windows are the exception.
+---@tag outland-principles
+---@toc_entry General principles
+
+-- This file only holds the docs for 'doc/outland.txt'
+return {}
