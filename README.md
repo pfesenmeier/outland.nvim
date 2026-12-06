@@ -16,7 +16,7 @@ Each module is set up on its own, in the style of
 | --- | --- | --- | --- |
 | outland.buffer | Scratch buffers and swap file cleanup | [README](readmes/outland-buffer.md) | [Help](doc/outland-buffer.txt) |
 | outland.jj | jj hunks picker, mini.diff source and `:Jj` | [README](readmes/outland-jj.md) | [Help](doc/outland-jj.txt) |
-| outland.presentation | A folder of Markdown files as slides | [README](readmes/outland-presentation.md) | [Help](doc/outland-presentation.txt) |
+| outland.presentation | A Markdown file as slides | [README](readmes/outland-presentation.md) | [Help](doc/outland-presentation.txt) |
 | outland.prs | Open pull requests of every huey project | [README](readmes/outland-prs.md) | [Help](doc/outland-prs.txt) |
 | outland.visits | Bulk label removal for mini.visits | [README](readmes/outland-visits.md) | [Help](doc/outland-visits.txt) |
 

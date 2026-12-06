@@ -25,7 +25,7 @@ Table of contents:
 
 - |outland.buffer|       - scratch buffers and swap file cleanup.
 - |outland.jj|           - jj hunks picker, 'mini.diff' source and `:Jj`.
-- |outland.presentation| - a folder of Markdown files as slides in a float.
+- |outland.presentation| - a Markdown file as slides in a float.
 - |outland.prs|          - open pull requests of every project.
 - |outland.visits|       - bulk label removal for 'mini.visits'.
 
