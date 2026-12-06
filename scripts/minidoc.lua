@@ -39,7 +39,7 @@ local annotation_extractor = function(l)
   return l:find('^%-%-%-(%S*) ?')
 end
 
-local modules = { 'init', 'buffer', 'jj', 'presentation', 'prs', 'visits' }
+local modules = { 'init', 'buffer', 'jj', 'prs', 'visits' }
 
 for _, m in ipairs(modules) do
   local input = { 'lua/outland/' .. m .. '.lua' }

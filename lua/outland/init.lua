@@ -7,7 +7,8 @@
 ---
 --- Outland is where plugins live while they are tried out. They may change
 --- or go away without notice. A plugin that settles moves to a home of its
---- own, as the stable ones did to 'pfesenmeier/huey'.
+--- own, as the stable ones did to 'pfesenmeier/huey' and the presentation
+--- module did to 'pfesenmeier/slidedeck.nvim'.
 ---
 --- Outland is a collection of independent modules, in the style of
 --- 'mini.nvim'. Each one is set up on its own, and none creates global
@@ -21,7 +22,6 @@
 ---
 --- - |outland.buffer|       - scratch buffers and swap file cleanup.
 --- - |outland.jj|           - jj hunks picker, 'mini.diff' source and `:Jj`.
---- - |outland.presentation| - a Markdown file as slides in a float.
 --- - |outland.prs|          - open pull requests of every project.
 --- - |outland.visits|       - bulk label removal for 'mini.visits'.
 ---
@@ -35,7 +35,7 @@
 --- - |outland.prs| - |huey.projects| from 'pfesenmeier/huey'; and `gh`
 ---   or `az`.
 --- - |outland.visits| - 'mini.visits'.
---- - |outland.buffer| and |outland.presentation| need no other plugin.
+--- - |outland.buffer| needs no other plugin.
 ---@tag outland-modules
 ---@toc_entry Modules and dependencies
 
@@ -52,7 +52,6 @@
 --- <
 --- Then set up the modules you want: >lua
 ---   require('outland.buffer').setup()
----   require('outland.presentation').setup()
 --- <
 ---@tag outland-installation
 ---@toc_entry Installation
