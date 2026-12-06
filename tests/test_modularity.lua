@@ -13,7 +13,7 @@ local start_bare = function() child.restart({ '-u', 'NONE', '--cmd', 'set rtp+=.
 local T = new_set({ hooks = { pre_case = start_bare, post_once = child.stop } })
 
 T['sets up alone'] = new_set({
-  parametrize = { { 'buffer' }, { 'presentation' }, { 'prs' } },
+  parametrize = { { 'buffer' }, { 'prs' } },
 })
 
 T['sets up alone']['without other plugins'] = function(name)
@@ -22,7 +22,7 @@ T['sets up alone']['without other plugins'] = function(name)
   local global = 'Outland' .. name:sub(1, 1):upper() .. name:sub(2)
   eq(child.lua_get(('type(_G.%s)'):format(global)), 'table')
   eq(child.lua_get('package.loaded["huey.projects"] == nil'), true)
-  for _, other in ipairs({ 'buffer', 'jj', 'presentation', 'prs', 'visits' }) do
+  for _, other in ipairs({ 'buffer', 'jj', 'prs', 'visits' }) do
     if other ~= name then
       eq(child.lua_get(('package.loaded["outland.%s"] == nil'):format(other)), true)
     end
@@ -33,7 +33,6 @@ T['every module loads without setup'] = new_set({
   parametrize = {
     { 'buffer' },
     { 'jj' },
-    { 'presentation' },
     { 'prs' },
     { 'visits' },
   },
