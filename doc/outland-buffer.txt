@@ -1,0 +1,60 @@
+                                                                 *OutlandBuffer*
+*outland.buffer* Scratch buffers and swap file cleanup
+
+MIT License Copyright (c) 2026 Paul Fesenmeier
+
+==============================================================================
+
+Features:
+
+- |OutlandBuffer.new_scratch_buffer()| - a scratch buffer in the current
+  window.
+
+- |OutlandBuffer.new_scratch_buffer_with_ft()| - the same, with a
+  filetype you are asked for. Handy for scratch SQL.
+
+- |OutlandBuffer.delete_buf_swaps()| - delete the swap files of the
+  current buffer.
+
+# Dependencies ~
+
+Needs no other outland module and no other plugin.
+
+# Setup ~
+
+This module needs a setup with `require('outland.buffer').setup()`. It
+creates the global Lua table `OutlandBuffer`.
+
+# Mappings ~
+
+The module creates no global mappings. Suggested ones: >lua
+
+  vim.keymap.set('n', '<Leader>bs', function() OutlandBuffer.new_scratch_buffer_with_ft() end,
+    { desc = 'Scratch (ft)' })
+  vim.keymap.set('n', '<Leader>bS', function() OutlandBuffer.new_scratch_buffer() end,
+    { desc = 'Scratch' })
+  vim.keymap.set('n', '<Leader>bP', function() OutlandBuffer.delete_buf_swaps() end,
+    { desc = 'Swap files (delete)' })
+<
+------------------------------------------------------------------------------
+                                              *OutlandBuffer.delete_buf_swaps()*
+                       `OutlandBuffer.delete_buf_swaps`()
+Deletes the swap files of the current buffer, in every 'directory'.
+
+------------------------------------------------------------------------------
+                                            *OutlandBuffer.new_scratch_buffer()*
+                      `OutlandBuffer.new_scratch_buffer`()
+Opens a new scratch buffer in the current window.
+
+------------------------------------------------------------------------------
+                                    *OutlandBuffer.new_scratch_buffer_with_ft()*
+                  `OutlandBuffer.new_scratch_buffer_with_ft`()
+Asks for a filetype and opens a scratch buffer with it.
+
+------------------------------------------------------------------------------
+                                                         *OutlandBuffer.setup()*
+                            `OutlandBuffer.setup`()
+Creates the global `OutlandBuffer`.
+
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

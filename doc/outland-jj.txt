@@ -1,0 +1,87 @@
+                                                                     *OutlandJj*
+*outland.jj* jj hunks picker, 'mini.diff' source and `:Jj` command
+
+MIT License Copyright (c) 2026 Paul Fesenmeier
+
+==============================================================================
+
+Features:
+
+- |OutlandJj.pick_hunks()| - a 'mini.pick' picker of the hunks of
+  `jj diff -r <revset>`, with a diff preview.
+
+- |OutlandJj.gen_diff_source()| - a 'mini.diff' source whose reference is
+  the file at a revision (`@-` by default). Applying hunks squashes them
+  into that revision. The reference updates on every jj operation.
+
+- `:Jj` - runs jj without blocking, modeled on 'mini.git's `:Git`.
+  Informational output (`log`, `diff`, `show`, `status`, ...) goes to a
+  scratch split; everything else is a notification. Commands that open an
+  editor (`describe`, `commit`) edit in a split of this nvim; diff editors
+  (`split`, `diffedit`, `resolve`) run in a terminal. Completion comes from
+  jj itself, with a list of subcommands as a fallback.
+
+jj has no index, so the git staged/unstaged split maps onto revisions
+instead: `@` (working copy commit) stands in for unstaged, `@-` for
+staged. Both the picker and the source fall back to their git equivalent
+when there is no jj workspace.
+
+# Dependencies ~
+
+Needs `jj`. The picker needs 'mini.pick', and 'mini.extra' for its git
+fallback. The source needs 'mini.diff'.
+
+# Setup ~
+
+This module needs a setup with `require('outland.jj').setup()`. It
+creates the global Lua table `OutlandJj`, the `:Jj` command, and the
+`jj_hunks` picker in `MiniPick.registry`, so setup needs 'mini.pick'.
+
+To use the source: >lua
+
+  require('mini.diff').setup({
+    source = {
+      require('outland.jj').gen_diff_source(),
+      require('mini.diff').gen_source.git(),
+    },
+  })
+<
+# Commands ~
+
+- `:Jj {args}` - run `jj {args}` and wait for it. `:Jj! {args}` does not
+  wait. Command modifiers such as `:vertical` place the split.
+
+------------------------------------------------------------------------------
+Class ~
+{JjHunksOpts}
+Fields ~
+{revset} `(optional)` `(string)`    revision to diff against its parent, default '@'
+{path} `(optional)` `(string)`      absolute path to restrict the diff to
+{n_context} `(optional)` `(number)` lines of context per hunk, default 3
+
+------------------------------------------------------------------------------
+                                                        *OutlandJj.pick_hunks()*
+                  `OutlandJj.pick_hunks`({local_opts}, {opts})
+Picks a hunk from `jj diff -r <revset>`.
+Parameters ~
+{local_opts} `(JjHunksOpts?)`
+{opts} `(table?)` forwarded to `MiniPick.start`
+
+------------------------------------------------------------------------------
+                                                   *OutlandJj.gen_diff_source()*
+                     `OutlandJj.gen_diff_source`({revset})
+Generates a 'mini.diff' source using file content at `revset` as reference,
+so hunks are the changes made by the revision below it. Applying hunks
+squashes them into `revset`.
+Parameters ~
+{revset} `(string?)` default '@-'
+Return ~
+`(table)` source per `:h MiniDiff-source-specification`
+
+------------------------------------------------------------------------------
+                                                             *OutlandJj.setup()*
+                              `OutlandJj.setup`()
+Creates the global `OutlandJj`, the `:Jj` command and the `jj_hunks` picker.
+
+
+ vim:tw=78:ts=8:noet:ft=help:norl:

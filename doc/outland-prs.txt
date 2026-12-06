@@ -1,0 +1,84 @@
+                                                                    *OutlandPrs*
+*outland.prs* Open pull requests of every project
+
+MIT License Copyright (c) 2026 Paul Fesenmeier
+
+==============================================================================
+
+Features:
+
+- A floating window listing the open pull requests of every project of
+  |huey.projects|, with their build and review status. Draft PRs are left
+  out unless they are your own.
+
+- The provider comes from each project's `origin` remote: GitHub goes
+  through `gh pr list`, Azure DevOps through `az repos pr list`, and build
+  status for Azure DevOps through one `az repos pr policy list` per PR.
+  Projects with no remote, or one on another host, are listed as such.
+
+- Every project is fetched at the same time and its section redraws as
+  soon as its own result arrives. Results are kept between opens: opening
+  shows them at once, and they are fetched again when older than two
+  minutes and every two minutes while the window is open. `R` fetches now.
+
+- Each PR line shows its build (`✓` pass, `✗` fail, `∿` running) and
+  review (`●` approved, `◌` pending, `!` changes requested), then its
+  number, title, author, review state and branch. `⚠` marks merge
+  conflicts, `draft` marks your own draft PRs and your own PRs are bold.
+  `g?` lists the mappings.
+
+# Dependencies ~
+
+Needs |huey.projects| from 'pfesenmeier/huey', set up, for the list
+of projects. Needs `gh` for GitHub and `az` for Azure DevOps projects.
+
+# Setup ~
+
+This module needs a setup with `require('outland.prs').setup()`. It
+creates the global Lua table `OutlandPrs` and the `:OutlandPrs` command.
+
+# Commands ~
+
+- `:OutlandPrs` - toggle the PR window.
+
+# Mappings ~
+
+The module creates no global mappings. Suggested one: >lua
+
+  vim.keymap.set('n', '<Leader>er', function() OutlandPrs.open() end,
+    { desc = 'Pull requests' })
+<
+Inside the window:
+- `<CR>` / `gx` - open the PR in the browser.
+- `y` - copy the PR URL.
+- `o` - connect to the PR's project with |HueyProjects.connect()|.
+- `R` - fetch now.
+- `g?` - list the mappings.
+- `q` / `<Esc>` - close.
+
+# Highlight groups ~
+
+- `OutlandPrsPass` - passing build.
+- `OutlandPrsFail` - failing build and merge conflicts.
+- `OutlandPrsRunning` - running build.
+- `OutlandPrsApproved` - approved review.
+- `OutlandPrsChanges` - changes requested.
+- `OutlandPrsPending` - pending review.
+- `OutlandPrsProject` - project name.
+- `OutlandPrsError` - a project that failed to fetch.
+- `OutlandPrsDim` - secondary text.
+- `OutlandPrsMine` - your own PRs.
+
+------------------------------------------------------------------------------
+                                                             *OutlandPrs.open()*
+                              `OutlandPrs.open`()
+Opens the PR window, or closes it when it is already open. Shows what was
+fetched before at once and fetches again when that is over two minutes old.
+
+------------------------------------------------------------------------------
+                                                            *OutlandPrs.setup()*
+                              `OutlandPrs.setup`()
+Creates the global `OutlandPrs` and the `:OutlandPrs` command.
+
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
